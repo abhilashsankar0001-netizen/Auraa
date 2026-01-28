@@ -21,21 +21,16 @@ select,button,input{background:#555;color:#fff;border:none;padding:8px;border-ra
 
 <body>
 
-<header>🌐 Aura Chat — Real-Time</header>
+<header>🌐 Aura Chat — Real-Time 1-to-1</header>
 
 <div id="controls">
-  <select id="room">
-    <option value="random">💬 Random</option>
-    <option value="dating">❤️ Dating</option>
-    <option value="gaming">🎮 Gaming</option>
-    <option value="confession">🤫 Confession</option>
-  </select>
+  <div class="system">Anonymous pairing chat</div>
 </div>
 
 <div id="ad">🔸 Top Ad</div>
 
 <div id="chat">
-  <div class="system">Connected anonymously</div>
+  <div class="system">Connecting...</div>
 </div>
 
 <div id="ad">🔸 Bottom Ad</div>
@@ -50,11 +45,11 @@ select,button,input{background:#555;color:#fff;border:none;padding:8px;border-ra
 <!-- 🔥 FIREBASE V9 -->
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
-import { getDatabase, ref, push, onChildAdded, query, limitToLast } 
-  from "https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js";
+import { getDatabase, ref, push, onValue, remove, set, onChildAdded } 
+from "https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js";
 import { getAnalytics } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-analytics.js";
 
-/* ✅ YOUR CONFIG (UNCHANGED) */
+/* ====== FIREBASE CONFIG ====== */
 const firebaseConfig = {
   apiKey: "AIzaSyBbxoKrUkj9sAn223L3S1RLeJ6DsNUpznw",
   authDomain: "aura-chat-1b7cb.firebaseapp.com",
@@ -66,54 +61,79 @@ const firebaseConfig = {
   measurementId: "G-E8CB2BGW7Z"
 };
 
+/* Initialize Firebase */
 const app = initializeApp(firebaseConfig);
 getAnalytics(app);
 const db = getDatabase(app);
 
-/* APP LOGIC */
+/* ====== UI ELEMENTS ====== */
 const chat = document.getElementById("chat");
 const input = document.getElementById("msg");
 const sendBtn = document.getElementById("sendBtn");
-const roomSelect = document.getElementById("room");
 
-let username = "User" + Math.floor(Math.random()*100000);
-let room = roomSelect.value;
-let roomRef;
+/* ====== USER & ROOM ====== */
+const userId = "u" + Math.random().toString(36).slice(2);
+let roomId = null;
 
-/* load messages */
-function listenRoom(){
-  chat.innerHTML = `<div class="system">Joined ${room} room</div>`;
-  roomRef = query(ref(db, "rooms/" + room), limitToLast(50));
-
-  onChildAdded(roomRef, snap => {
-    const m = snap.val();
-    const div = document.createElement("div");
-    div.className = "msg" + (m.user === username ? " me" : "");
-    div.textContent = m.user + ": " + m.text;
-    chat.appendChild(div);
-    chat.scrollTop = chat.scrollHeight;
-  });
+/* ====== ADD MESSAGE TO CHAT ====== */
+function addMsg(text, me=false){
+  const d = document.createElement("div");
+  d.className = "msg" + (me ? " me" : "");
+  d.textContent = text;
+  chat.appendChild(d);
+  chat.scrollTop = chat.scrollHeight;
 }
 
-/* send message */
-sendBtn.onclick = () => {
-  if(!input.value.trim()) return;
-  push(ref(db, "rooms/" + room), {
-    user: username,
-    text: input.value,
-    time: Date.now()
+/* ====== MATCHMAKING ====== */
+const waitingRef = ref(db, "waiting/");
+set(ref(db, "waiting/" + userId), { joined: Date.now() });
+
+onValue(waitingRef, snap => {
+  const users = snap.val() || {};
+  const keys = Object.keys(users);
+
+  if (roomId || keys.length < 2) return;
+
+  // pair with first available user who is not me
+  const partner = keys.find(k => k !== userId);
+  if (!partner) return;
+
+  // create private room
+  roomId = "room_" + userId + "_" + partner;
+
+  set(ref(db, "rooms/" + roomId), {
+    users: [userId, partner],
+    created: Date.now()
   });
-  input.value = "";
-};
 
-/* switch rooms */
-roomSelect.onchange = () => {
-  room = roomSelect.value;
+  // remove both from waiting
+  remove(ref(db, "waiting/" + userId));
+  remove(ref(db, "waiting/" + partner));
+
   listenRoom();
-};
+});
 
-listenRoom();
+/* ====== LISTEN TO PRIVATE ROOM ====== */
+function listenRoom(){
+  chat.innerHTML = `<div class="system">Connected to stranger</div>`;
+  const roomRef = ref(db, "rooms/" + roomId + "/messages");
+
+  onChildAdded(roomRef, snap=>{
+    const m = snap.val();
+    addMsg(m.text, m.user === userId);
+  });
+
+  sendBtn.onclick = ()=>{
+    if(!input.value.trim()) return;
+    push(roomRef,{
+      user: userId,
+      text: input.value,
+      time: Date.now()
+    });
+    input.value="";
+  };
+}
 </script>
 
 </body>
-  </html>
+</html>
