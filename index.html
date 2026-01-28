@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Aura Chat</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+<style>
+body{margin:0;font-family:Arial;background:#2b2b2b;color:#e0e0e0;height:100vh;display:flex;flex-direction:column}
+header,footer{background:#1f1f1f;padding:10px;text-align:center}
+#ad{background:#4a4a4a;margin:6px;padding:8px;text-align:center;border-radius:6px}
+#controls{display:flex;gap:6px;padding:8px;background:#3a3a3a}
+select,button,input{background:#555;color:#fff;border:none;padding:8px;border-radius:6px}
+#chat{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column}
+.msg{background:#444;padding:8px;border-radius:8px;margin:4px 0;max-width:80%}
+.me{background:#777;align-self:flex-end}
+.system{color:#aaa;font-size:12px;text-align:center}
+#inputBox{display:flex;padding:8px;background:#3a3a3a}
+</style>
+</head>
+
+<body>
+
+<header>🌐 Aura Chat — Real-Time</header>
+
+<div id="controls">
+  <select id="room">
+    <option value="random">💬 Random</option>
+    <option value="dating">❤️ Dating</option>
+    <option value="gaming">🎮 Gaming</option>
+    <option value="confession">🤫 Confession</option>
+  </select>
+</div>
+
+<div id="ad">🔸 Top Ad</div>
+
+<div id="chat">
+  <div class="system">Connected anonymously</div>
+</div>
+
+<div id="ad">🔸 Bottom Ad</div>
+
+<div id="inputBox">
+  <input id="msg" placeholder="Type anonymously..." />
+  <button id="sendBtn">Send</button>
+</div>
+
+<footer>Powered by Aura</footer>
+
+<!-- 🔥 FIREBASE V9 -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
+import { getDatabase, ref, push, onChildAdded, query, limitToLast } 
+  from "https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js";
+import { getAnalytics } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-analytics.js";
+
+/* ✅ YOUR CONFIG (UNCHANGED) */
+const firebaseConfig = {
+  apiKey: "AIzaSyBbxoKrUkj9sAn223L3S1RLeJ6DsNUpznw",
+  authDomain: "aura-chat-1b7cb.firebaseapp.com",
+  databaseURL: "https://aura-chat-1b7cb-default-rtdb.firebaseio.com",
+  projectId: "aura-chat-1b7cb",
+  storageBucket: "aura-chat-1b7cb.firebasestorage.app",
+  messagingSenderId: "905245982433",
+  appId: "1:905245982433:web:952004d70f55816a2081a0",
+  measurementId: "G-E8CB2BGW7Z"
+};
+
+const app = initializeApp(firebaseConfig);
+getAnalytics(app);
+const db = getDatabase(app);
+
+/* APP LOGIC */
+const chat = document.getElementById("chat");
+const input = document.getElementById("msg");
+const sendBtn = document.getElementById("sendBtn");
+const roomSelect = document.getElementById("room");
+
+let username = "User" + Math.floor(Math.random()*100000);
+let room = roomSelect.value;
+let roomRef;
+
+/* load messages */
+function listenRoom(){
+  chat.innerHTML = `<div class="system">Joined ${room} room</div>`;
+  roomRef = query(ref(db, "rooms/" + room), limitToLast(50));
+
+  onChildAdded(roomRef, snap => {
+    const m = snap.val();
+    const div = document.createElement("div");
+    div.className = "msg" + (m.user === username ? " me" : "");
+    div.textContent = m.user + ": " + m.text;
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+  });
+}
+
+/* send message */
+sendBtn.onclick = () => {
+  if(!input.value.trim()) return;
+  push(ref(db, "rooms/" + room), {
+    user: username,
+    text: input.value,
+    time: Date.now()
+  });
+  input.value = "";
+};
+
+/* switch rooms */
+roomSelect.onchange = () => {
+  room = roomSelect.value;
+  listenRoom();
+};
+
+listenRoom();
+</script>
+
+</body>
+  </html>
